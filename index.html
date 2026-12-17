@@ -292,7 +292,7 @@ $("#ai").onclick = async () => {
     const { data, error } = await c.functions.invoke(
       "worknex-ai-engine",
       {
-        body: { prompt: query },
+       body: { query: query }, 
         headers: {
           Authorization: `Bearer ${session.access_token}`
         }
