@@ -271,13 +271,46 @@ query=$("#q").value;
 search();
 };
 
-$("#ai").onclick=()=>{
-query=$("#q").value;
-search();
-status(t(
-"Ricerca locale completata. Nessuna AI online collegata.",
-"Local search completed. Online AI not connected."
-));
+$("#ai").onclick = async () => {
+  query = $("#q").value.trim();
+  if (!query) return;
+
+  const button = $("#ai");
+  button.disabled = true;
+
+  try {
+    status("WorkNex AI: elaborazione...");
+
+    const c = await cloud();
+    const { data: { session } } = await c.auth.getSession();
+
+    if (!session) {
+      status("Accedi al tuo account.");
+      return;
+    }
+
+    const { data, error } = await c.functions.invoke(
+      "worknex-ai-engine",
+      {
+        body: { prompt: query },
+        headers: {
+          Authorization: `Bearer ${session.access_token}`
+        }
+      }
+    );
+
+    if (error) throw error;
+    if (!data?.answer) throw new Error("Risposta AI vuota");
+
+    status("");
+    $("#status").textContent = data.answer;
+    $("#status").style.whiteSpace = "pre-wrap";
+
+  } catch (error) {
+    status("Errore AI: " + error.message);
+  } finally {
+    button.disabled = false;
+  }
 };
 
 search();
