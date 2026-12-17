@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="it" translate="no">
 <head>
@@ -205,8 +204,8 @@ document.documentElement.lang=en?"en":"it";
 $("#lang").textContent=en?"IT":"EN";
 
 $("#footer").textContent=t(
-"WorkNex AI v0.3.2 · Demo · Annunci sintetici",
-"WorkNex AI v0.3.2 · Demo · Synthetic listings"
+"WorkNex AI v0.3.3 · Demo · Annunci sintetici",
+"WorkNex AI v0.3.3 · Demo · Synthetic listings"
 );
 
 const tabs=[
@@ -266,47 +265,45 @@ ${t("Ricerca intelligente locale","Local smart search")}
 </div>
 <div id="results"></div>`;
 
-$("#search").onclick=()=>{
-  $("#ai").click();
+$("#ai").onclick = () => {
+  query = $("#q").value.trim();
+  search();
+  status(t("Ricerca locale completata. Annunci demo.", "Local search completed. Demo listings."));
 };
 
-$("#ai").onclick = async () => {
+$("#search").onclick = async () => {
   query = $("#q").value.trim();
-  if (!query) return;
-
-  const button = $("#ai");
+  if (!query) { status(t("Inserisci una ricerca.", "Enter a search.")); return; }
+  const button = $("#search");
+  const statusEl = $("#status");
   button.disabled = true;
-
+  statusEl.style.whiteSpace = "pre-wrap";
+  statusEl.textContent = "WorkNex AI: elaborazione...";
   try {
-    status("WorkNex AI: elaborazione...");
-
     const c = await cloud();
-    const { data: { session } } = await c.auth.getSession();
-
-    if (!session) {
-      status("Accedi al tuo account.");
-      return;
-    }
-
-    const { data, error } = await c.functions.invoke(
-      "worknex-ai-engine",
-      {
-       body: { query: query }, 
-        headers: {
-          Authorization: `Bearer ${session.access_token}`
-        }
+    const {data: {session}, error: authError} = await c.auth.getSession();
+    if (authError) throw authError;
+    if (!session) throw new Error(t("Accedi dalla sezione Account.", "Sign in from Account."));
+    const {data, error} = await c.functions.invoke("worknex-ai-engine", {
+      body: {query},
+      headers: {Authorization: `Bearer ${session.access_token}`}
+    });
+    if (error) {
+      let detail = error.message;
+      if (error.context instanceof Response) {
+        const response = error.context;
+        const raw = await response.text().catch(() => "");
+        let msg = raw;
+        try { const parsed = JSON.parse(raw); msg = parsed.error || parsed.message || raw; } catch {}
+        detail = `HTTP ${response.status}: ${typeof msg === "string" ? msg : JSON.stringify(msg)}`;
       }
-    );
-
-    if (error) throw error;
-    if (!data?.answer) throw new Error("Risposta AI vuota");
-
-    status("");
-    $("#status").textContent = data.answer;
-    $("#status").style.whiteSpace = "pre-wrap";
-
+      throw new Error(detail);
+    }
+    if (typeof data?.answer !== "string" || !data.answer.trim()) throw new Error("Risposta AI vuota o formato inatteso");
+    statusEl.textContent = data.answer;
+    if (button.isConnected) $("#results").replaceChildren();
   } catch (error) {
-    status("Errore AI: " + error.message);
+    statusEl.textContent = "Errore AI: " + error.message;
   } finally {
     button.disabled = false;
   }
