@@ -285,7 +285,7 @@ $("#search").onclick = async () => {
     if (authError) throw authError;
     if (!session) throw new Error(t("Accedi dalla sezione Account.", "Sign in from Account."));
     const {data, error} = await c.functions.invoke("worknex-ai-engine", {
-      body: {query},
+     body: {query, language: t("it", "en")},
       headers: {Authorization: `Bearer ${session.access_token}`}
     });
     if (error) {
